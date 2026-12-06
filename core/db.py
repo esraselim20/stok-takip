@@ -68,6 +68,17 @@ class Database:
         self.kind = "sqlite" if url.startswith("sqlite") else "postgres"
         self.path = url.split("sqlite:///", 1)[1] if self.kind == "sqlite" else None
 
+    def masked_info(self) -> str:
+        """Hata ayıklama için bağlantı özeti (PAROLA GÖSTERİLMEZ; yalnızca uzunluğu)."""
+        from urllib.parse import unquote, urlsplit
+        try:
+            u = urlsplit(self.url)
+            return (f"[kullanılan bağlantı] kullanıcı={u.username} sunucu={u.hostname} "
+                    f"port={u.port} veritabanı={u.path.lstrip('/')} "
+                    f"parola_uzunluğu={len(unquote(u.password or ''))}")
+        except Exception:
+            return "[bağlantı adresi çözümlenemedi: biçimi bozuk]"
+
     @property
     def is_local(self) -> bool:
         return self.kind == "sqlite"
@@ -88,7 +99,7 @@ class Database:
             )
         except psycopg2.OperationalError as exc:
             # Asıl hata yalnızca sunucu günlüğüne (Manage app > Logs) yazılır; ekranda görünmez.
-            detail = str(exc).strip()[:400]
+            detail = (str(exc).strip().splitlines() or [""])[0][:300] + "\n" + self.masked_info()
             print("Veritabanı bağlantı hatası:", detail, flush=True)
             raise DatabaseUnavailable(
                 "Veritabanına bağlanılamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.",
