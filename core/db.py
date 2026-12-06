@@ -6,11 +6,14 @@ Bağlantı adresi şu sırayla aranır:
   2) Streamlit Secrets:  [database] url = "..."
   3) Hiçbiri yoksa yerel deneme için  sqlite:///yerel_deneme.db
 """
+import logging
 import os
 import sqlite3
 from contextlib import contextmanager
 from decimal import Decimal
 from pathlib import Path
+
+log = logging.getLogger("stok-takip")
 
 SQL_DIR = Path(__file__).resolve().parent.parent / "sql"
 LOCAL_URL = "sqlite:///yerel_deneme.db"
@@ -20,7 +23,12 @@ sqlite3.register_adapter(Decimal, lambda d: float(d))
 
 
 class DatabaseUnavailable(Exception):
-    """Veritabanına ulaşılamadı (ağ kesintisi, zaman aşımı vb.)."""
+    """Veritabanına ulaşılamadı (ağ kesintisi, zaman aşımı vb.).
+    detail: teknik ayrıntı (parola içermez); hata ayıklama için."""
+
+    def __init__(self, message, detail=""):
+        super().__init__(message)
+        self.detail = detail
 
 
 def is_unique_violation(exc: BaseException) -> bool:
@@ -79,8 +87,12 @@ class Database:
                 cursor_factory=psycopg2.extras.RealDictCursor,
             )
         except psycopg2.OperationalError as exc:
+            # Asıl hata yalnızca sunucu günlüğüne (Manage app > Logs) yazılır; ekranda görünmez.
+            detail = str(exc).strip()[:400]
+            print("Veritabanı bağlantı hatası:", detail, flush=True)
             raise DatabaseUnavailable(
-                "Veritabanına bağlanılamadı. İnternet bağlantınızı kontrol edip tekrar deneyin."
+                "Veritabanına bağlanılamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.",
+                detail=detail,
             ) from exc
 
     @contextmanager
@@ -100,8 +112,10 @@ class Database:
             if self.kind == "postgres":
                 import psycopg2
                 if isinstance(exc, (psycopg2.OperationalError, psycopg2.InterfaceError)):
+                    detail = str(exc).strip()[:400]
+                    print("Veritabanı işlem hatası:", detail, flush=True)
                     raise DatabaseUnavailable(
-                        "Sunucuyla bağlantı koptu veya yanıt gecikti."
+                        "Sunucuyla bağlantı koptu veya yanıt gecikti.", detail=detail
                     ) from exc
             raise
         finally:
