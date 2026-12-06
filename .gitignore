@@ -1,0 +1,15 @@
+# GİZLİ BİLGİLER - ASLA GitHub'a yüklenmemeli
+.streamlit/secrets.toml
+.env
+*.env
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# Yerel deneme veritabanı
+*.db
+*.sqlite3
