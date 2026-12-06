@@ -77,6 +77,8 @@ def main():
             ready = db.schema_ready()
         except DatabaseUnavailable as exc:
             st.error(f"📡 {exc}")
+            if exc.detail:  # geçici: bağlantı kurulumu sırasında hata ayıklama için
+                st.code(exc.detail)
             st.button("Tekrar dene")
             st.stop()
         if not ready:
